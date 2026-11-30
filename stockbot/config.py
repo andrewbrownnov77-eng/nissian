@@ -32,8 +32,10 @@ class Email:
 
 @dataclass
 class Config:
-    api_key: str
-    secret_key: str
+    api_key: str = ""
+    secret_key: str = ""
+    broker: str = "sim"          # "sim" = built-in pretend account, "alpaca" = Alpaca
+    starting_cash: float = 10_000.0
     paper: bool = True
     dry_run: bool = False
     check_interval_minutes: int = 15
@@ -43,6 +45,12 @@ class Config:
     strategy_params: dict = field(default_factory=dict)
     watchlist: list = field(default_factory=list)  # list of (symbol, strategy)
     email: Email = field(default_factory=Email)
+
+    @property
+    def mode(self) -> str:
+        if self.broker == "sim":
+            return "PRETEND MONEY"
+        return "PAPER" if self.paper else "LIVE (REAL MONEY)"
 
     def params_for(self, strategy: str) -> dict:
         return dict(self.strategy_params.get(strategy) or {})
@@ -59,12 +67,19 @@ def load(path: str = "config.yaml", env_path: str = ".env") -> Config:
         raise ConfigError(f"{path} not found. Copy config.example.yaml to {path} and edit it.")
     raw = yaml.safe_load(p.read_text()) or {}
 
+    broker = str(raw.get("broker", "sim")).lower()
+    if broker not in ("sim", "alpaca"):
+        raise ConfigError('broker must be "sim" or "alpaca"')
+    starting_cash = float(raw.get("starting_cash", 10_000))
+    if starting_cash <= 0:
+        raise ConfigError("starting_cash must be more than 0")
+
     key, secret = os.getenv("ALPACA_API_KEY", ""), os.getenv("ALPACA_SECRET_KEY", "")
-    if not key or not secret or key.startswith("your-"):
-        raise ConfigError("Set ALPACA_API_KEY and ALPACA_SECRET_KEY in .env")
+    if broker == "alpaca" and (not key or not secret or key.startswith("your-")):
+        raise ConfigError("broker is alpaca: set ALPACA_API_KEY and ALPACA_SECRET_KEY in .env")
 
     paper = bool(raw.get("paper", True))
-    if not paper and os.getenv("ALLOW_LIVE_TRADING", "").upper() != "YES":
+    if broker == "alpaca" and not paper and os.getenv("ALLOW_LIVE_TRADING", "").upper() != "YES":
         raise ConfigError(
             "config.yaml has paper: false (REAL MONEY) but ALLOW_LIVE_TRADING is not YES in .env. "
             "Refusing to start."
@@ -101,6 +116,8 @@ def load(path: str = "config.yaml", env_path: str = ".env") -> Config:
     return Config(
         api_key=key,
         secret_key=secret,
+        broker=broker,
+        starting_cash=starting_cash,
         paper=paper,
         dry_run=bool(raw.get("dry_run", False)),
         check_interval_minutes=max(1, int(raw.get("check_interval_minutes", 15))),

@@ -16,7 +16,7 @@ def clean_env(monkeypatch):
 
 
 def test_live_trading_requires_opt_in(tmp_path):
-    c, e = write(tmp_path, "paper: false\nwatchlist: [AAPL]\n", "ALPACA_API_KEY=a\nALPACA_SECRET_KEY=b\n")
+    c, e = write(tmp_path, "broker: alpaca\npaper: false\nwatchlist: [AAPL]\n", "ALPACA_API_KEY=a\nALPACA_SECRET_KEY=b\n")
     with pytest.raises(config.ConfigError, match="REAL MONEY"):
         config.load(c, e)
 
@@ -38,3 +38,15 @@ def test_example_config_is_valid(tmp_path, monkeypatch):
     monkeypatch.setenv("ALPACA_SECRET_KEY", "b")
     cfg = config.load("config.example.yaml", str(tmp_path / "none.env"))
     assert len(cfg.watchlist) == 5
+
+
+def test_sim_needs_no_keys(tmp_path):
+    c, e = write(tmp_path, "broker: sim\nstarting_cash: 5000\nwatchlist: [SPY]\n", "")
+    cfg = config.load(c, e)
+    assert cfg.broker == "sim" and cfg.starting_cash == 5000 and cfg.mode == "PRETEND MONEY"
+
+
+def test_alpaca_needs_keys(tmp_path):
+    c, e = write(tmp_path, "broker: alpaca\nwatchlist: [SPY]\n", "")
+    with pytest.raises(config.ConfigError, match="ALPACA_API_KEY"):
+        config.load(c, e)

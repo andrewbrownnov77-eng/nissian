@@ -41,11 +41,15 @@ def main(argv=None):
         return 2
 
     from .bot import Bot, market_day
-    from .broker import AlpacaBroker
     from .notifier import EmailNotifier
     from .state import State
 
-    broker = AlpacaBroker(cfg)
+    if cfg.broker == "sim":
+        from .sim_broker import SimBroker
+        broker = SimBroker(cfg)
+    else:
+        from .broker import AlpacaBroker
+        broker = AlpacaBroker(cfg)
     notifier = EmailNotifier(cfg.email)
     bot = Bot(cfg, broker, notifier, State())
 

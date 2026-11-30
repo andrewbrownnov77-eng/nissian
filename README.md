@@ -1,6 +1,8 @@
 # nissian: stock bot
 
-An automated **paper-trading** bot for US stocks. It trades through [Alpaca](https://alpaca.markets) with fake money and emails you every trade plus a daily summary.
+An automated trading bot for US stocks that runs on **pretend money**. It starts with $10,000 of fake cash, trades on real market prices, and emails you every trade plus a daily summary. No broker account or API keys needed.
+
+When you outgrow that, switch to an [Alpaca](https://alpaca.markets) paper account (also fake money) and, much later if you choose, to a real one.
 
 > Paper trading is the default. Switching to real money takes two deliberate settings (see the end of this file). Nothing here is financial advice: these strategies are simple examples, and backtests don't predict future results.
 
@@ -29,9 +31,24 @@ Every 15 minutes while the market is open, it:
 - Trades each stock at most once a day and never sends a second order while one is still pending, so a restart can't double-buy.
 - `dry_run: true` emails the signals but places no orders.
 
-## Setup (about 10 minutes)
+## Quick start with pretend money (2 minutes, no signup)
 
-**1. Get Alpaca paper keys (free).** Sign up at https://app.alpaca.markets, switch to **Paper Trading**, and generate API keys.
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp config.example.yaml config.yaml   # broker: sim, starting_cash: 10000
+python -m stockbot signals           # what it would do right now
+python -m stockbot run               # start trading with pretend money
+python -m stockbot summary           # check how it's doing (in another terminal)
+```
+
+Prices come free from Yahoo Finance. Orders fill instantly at the latest price. The pretend account is saved in `state/sim_account.json` and survives restarts; delete that file to start over with fresh cash. Change `starting_cash` in `config.yaml` to begin with a different amount.
+
+To get emails as well, do step 2 below and put the SMTP settings in `.env`. Without them, alerts go to `logs/stockbot.log`.
+
+## Full setup with Alpaca and email (about 10 minutes)
+
+**1. Get Alpaca paper keys (free).** Sign up at https://app.alpaca.markets, switch to **Paper Trading**, and generate API keys. Set `broker: alpaca` in `config.yaml`.
 
 **2. Get a Gmail app password.** Turn on 2-step verification, then create an app password at https://myaccount.google.com/apppasswords. Other providers work too; set `SMTP_HOST` and `SMTP_PORT`.
 
@@ -77,7 +94,7 @@ The tests use a fake broker, so they need no keys or network. They cover indicat
 
 Run on paper for weeks first. When you're ready, you need **both**:
 
-1. `paper: false` in `config.yaml`
+1. `broker: alpaca` and `paper: false` in `config.yaml`
 2. `ALLOW_LIVE_TRADING=YES` in `.env`, along with **live** Alpaca keys
 
 If only one is set, the bot refuses to start.
@@ -91,6 +108,7 @@ stockbot/
   risk.py         sizing, stop loss / take profit, daily loss limit
   bot.py          trading loop and daily summary
   broker.py       Alpaca wrapper
+  sim_broker.py   built-in pretend-money account (Yahoo Finance prices)
   notifier.py     email (SMTP)
   backtest.py     daily backtester
   config.py       loads config.yaml and .env and validates them

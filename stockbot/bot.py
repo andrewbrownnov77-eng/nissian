@@ -26,6 +26,9 @@ class Bot:
     def current_signals(self) -> dict:
         """{symbol: (strategy, signal, last_close)} for the watchlist."""
         bars = self.broker.daily_bars([s for s, _ in self.cfg.watchlist], self._bars_needed())
+        if not bars:
+            log.error("Couldn't download any prices. Check your internet connection (or Yahoo/Alpaca is down); trying again next cycle")
+            return {}
         out = {}
         for sym, strat in self.cfg.watchlist:
             df = bars.get(sym)
@@ -101,7 +104,7 @@ class Bot:
                 line += f", P/L ${pl:,.2f}"
             trades_today.append(line)
             if cfg.email.send_on_trade:
-                self.notifier.send(f"{tag}{side.upper()} {sym}", f"{tag}{line}\nOrder id: {order_id}\nMode: {'PAPER' if cfg.paper else 'LIVE'}")
+                self.notifier.send(f"{tag}{side.upper()} {sym}", f"{tag}{line}\nOrder id: {order_id}\nMode: {cfg.mode}")
             else:
                 log.info("%s%s", tag, line)
 
@@ -116,7 +119,7 @@ class Bot:
         change = acct["equity"] - acct["last_equity"]
         pct = change / acct["last_equity"] if acct["last_equity"] else 0
         lines = [
-            f"Daily summary for {today} ({'PAPER' if self.cfg.paper else 'LIVE'})",
+            f"Daily summary for {today} ({self.cfg.mode})",
             f"Equity: ${acct['equity']:,.2f} ({change:+,.2f}, {pct:+.2%})",
             f"Cash: ${acct['cash']:,.2f}   Buying power: ${acct['buying_power']:,.2f}",
             "",
@@ -128,6 +131,9 @@ class Bot:
             lines.append(f"  {sym}: {p['qty']:g} @ ${p['avg_entry_price']:,.2f} -> ${p['current_price']:,.2f}  P/L ${p['unrealized_pl']:+,.2f}")
         if not positions:
             lines.append("  none")
+        start = getattr(self.cfg, "starting_cash", 0) if self.cfg.broker == "sim" else 0
+        if start:
+            lines += ["", f"Since start: ${acct['equity'] - start:+,.2f} ({acct['equity'] / start - 1:+.2%}) on ${start:,.0f} pretend money"]
         return "\n".join(lines)
 
     def maybe_send_summary(self, today: str):
@@ -144,7 +150,7 @@ class Bot:
 
     # ---- forever loop --------------------------------------------------
     def run_forever(self):
-        mode = "PAPER" if self.cfg.paper else "LIVE (REAL MONEY)"
+        mode = self.cfg.mode
         log.info("Stock bot started: %s, %d symbols, every %d min%s", mode, len(self.cfg.watchlist),
                  self.cfg.check_interval_minutes, ", DRY RUN" if self.cfg.dry_run else "")
         self.notifier.send(f"Bot started ({mode})", "Watching: " + ", ".join(f"{s} [{st}]" for s, st in self.cfg.watchlist))
