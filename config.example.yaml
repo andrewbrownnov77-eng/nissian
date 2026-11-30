@@ -1,0 +1,37 @@
+# Copy to config.yaml and edit.
+broker: sim            # sim = built-in pretend-money account (no signup, no keys, prices from Yahoo Finance)
+                       # alpaca = Alpaca account (needs keys in .env)
+starting_cash: 10000   # pretend dollars the sim account starts with (delete state/sim_account.json to reset)
+paper: true            # alpaca only: true = paper account (fake money). Keep this on until you trust it.
+dry_run: false         # true = compute signals and email them, but place no orders at all.
+check_interval_minutes: 15
+data_feed: iex         # alpaca only; free accounts must use "iex"
+
+risk:
+  max_position_pct: 0.10      # at most 10% of equity in any one stock
+  max_open_positions: 5
+  max_daily_loss_pct: 0.03    # stop buying for the day if equity is down 3% from yesterday's close
+  stop_loss_pct: 0.07         # sell if a position falls 7% below its entry price
+  take_profit_pct: 0.20       # sell if a position rises 20% above its entry price
+
+# Strategies: ma_rsi (default), breakout, mean_reversion
+default_strategy: ma_rsi
+strategy_params:
+  ma_rsi:         {fast: 20, slow: 50, rsi_period: 14, rsi_max_entry: 70}
+  breakout:       {lookback: 20, volume_mult: 1.5, exit_ma: 10}
+  mean_reversion: {rsi_period: 14, rsi_entry: 30, bb_period: 20, bb_std: 2.0}
+
+# Strategy: ma_rsi (trend following) on every stock: hold strong uptrends, get out when the trend breaks.
+# Index ETFs (SPY, QQQ) spread the risk; the three large caps trend strongly and trade with tight spreads.
+# To try another strategy on one stock: - {symbol: AMD, strategy: breakout}
+watchlist:
+  - SPY
+  - QQQ
+  - AAPL
+  - MSFT
+  - NVDA
+
+email:
+  enabled: true
+  send_on_trade: true
+  send_daily_summary: true    # one summary email after the market closes
