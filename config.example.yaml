@@ -18,12 +18,15 @@ strategy_params:
   breakout:       {lookback: 20, volume_mult: 1.5, exit_ma: 10}
   mean_reversion: {rsi_period: 14, rsi_entry: 30, bb_period: 20, bb_std: 2.0}
 
+# Strategy: ma_rsi (trend following) on every stock: hold strong uptrends, get out when the trend breaks.
+# Index ETFs (SPY, QQQ) spread the risk; the three large caps trend strongly and trade with tight spreads.
+# To try another strategy on one stock: - {symbol: AMD, strategy: breakout}
 watchlist:
+  - SPY
+  - QQQ
   - AAPL
   - MSFT
   - NVDA
-  - {symbol: SPY, strategy: mean_reversion}
-  - {symbol: AMD, strategy: breakout}
 
 email:
   enabled: true
